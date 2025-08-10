@@ -1,0 +1,271 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Aviator - Demo (Single-file)</title>
+<style>
+  :root{--bg:#0f0f11;--card:#151517;--accent:#00c853;--danger:#ff1744;--muted:#9aa0a6}
+  *{box-sizing:border-box;font-family:Inter,system-ui,Arial,sans-serif}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,#0b0b0c 0%,#0f0f11 100%);color:#fff}
+  .wrap{max-width:480px;margin:0 auto;padding:18px}
+  header{display:flex;align-items:center;justify-content:center;padding:18px 0}
+  h1{margin:0;font-size:20px;letter-spacing:1px}
+
+  .card{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);border-radius:12px;padding:14px;margin-bottom:14px}
+  .start-screen{display:flex;flex-direction:column;align-items:center;justify-content:center;height:60vh}
+  .big-btn{background:var(--accent);color:#021212;padding:14px 22px;border-radius:12px;font-weight:700;border:none;font-size:18px}
+  .muted{color:var(--muted);font-size:13px}
+
+  .game-area{display:none}
+  .top-display{display:flex;align-items:center;justify-content:space-between}
+  .multiplier{font-size:48px;font-weight:800;letter-spacing:2px}
+  .multiplier.small{font-size:28px}
+  .plane{width:48px;height:48px;border-radius:10px;background:linear-gradient(90deg,#ff3366,#ff8a00);display:flex;align-items:center;justify-content:center}
+
+  .controls{display:flex;gap:10px;margin-top:12px}
+  .col{flex:1}
+  input[type=number]{width:100%;padding:10px;border-radius:10px;border:none;background:#0b0b0c;color:#fff;font-size:16px}
+  .btn{display:block;width:100%;padding:12px;border-radius:10px;border:none;background:#222;color:#fff;font-weight:700}
+  .btn.green{background:var(--accent);color:#021212}
+  .btn.red{background:var(--danger)}
+  .small-muted{font-size:12px;color:var(--muted);margin-top:6px}
+
+  .history{display:flex;gap:8px;overflow-x:auto;padding-top:8px}
+  .hist-item{min-width:88px;padding:8px;border-radius:8px;background:#0b0b0c;text-align:center}
+  .footer{display:flex;justify-content:space-between;margin-top:10px;color:var(--muted);font-size:13px}
+
+  /* responsive touch targets */
+  @media (max-width:420px){.multiplier{font-size:40px}.wrap{padding:12px}}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header><h1>Aviator — Demo</h1></header>
+
+    <main>
+      <section class="card start-screen" id="startScreen">
+        <div style="text-align:center">
+          <h2 style="margin:0 0 8px 0;font-size:28px">Start Game</h2>
+          <p class="muted">Click to begin a new round. This is a demo — no real money.</p>
+          <div style="height:18px"></div>
+          <button class="big-btn" id="startBtn">Start Game</button>
+        </div>
+      </section>
+
+      <section class="card game-area" id="gameArea">
+        <div class="top-display">
+          <div>
+            <div class="muted">Multiplier</div>
+            <div id="mult" class="multiplier">1.00x</div>
+          </div>
+          <div style="text-align:right">
+            <div class="muted">Balance</div>
+            <div id="balance" style="font-weight:700">1000.00</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px;display:flex;gap:8px;align-items:center">
+          <div class="plane"></div>
+          <div class="muted">Round <span id="roundNum">0</span></div>
+          <div style="flex:1"></div>
+          <div class="muted">Status: <span id="roundStatus">Waiting</span></div>
+        </div>
+
+        <div class="controls">
+          <div class="col">
+            <label class="small-muted">Bet (INR)</label>
+            <input id="betInput" type="number" min="1" step="1" value="10">
+            <div class="small-muted">Place your bet before round starts</div>
+          </div>
+          <div class="col">
+            <label class="small-muted">Auto Cashout (x)</label>
+            <input id="autoInput" type="number" min="1" step="0.01" value="2.00">
+            <div class="small-muted">If multiplier ≥ this, auto cashout</div>
+          </div>
+        </div>
+
+<div style="display:flex;gap:8px;margin-top:12px">
+          <button id="betBtn" class="btn green">Place Bet</button>
+          <button id="startRoundBtn" class="btn">Start Round</button>
+          <button id="cashoutBtn" class="btn red" disabled>Cash Out</button>
+        </div>
+
+        <div class="history" id="history" aria-live="polite" style="margin-top:12px">
+          <!-- last rounds -->
+        </div>
+
+        <div class="footer">
+          <div>Wins: <span id="wins">0</span></div>
+          <div>Losses: <span id="losses">0</span></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+<script>
+(() => {
+  // Simple Aviator-like demo. No real-money integration. Mobile-friendly.
+  const startScreen = document.getElementById('startScreen');
+  const startBtn = document.getElementById('startBtn');
+  const gameArea = document.getElementById('gameArea');
+  const multEl = document.getElementById('mult');
+  const balanceEl = document.getElementById('balance');
+  const betInput = document.getElementById('betInput');
+  const autoInput = document.getElementById('autoInput');
+  const betBtn = document.getElementById('betBtn');
+  const startRoundBtn = document.getElementById('startRoundBtn');
+  const cashoutBtn = document.getElementById('cashoutBtn');
+  const historyEl = document.getElementById('history');
+  const roundStatus = document.getElementById('roundStatus');
+  const roundNumEl = document.getElementById('roundNum');
+  const winsEl = document.getElementById('wins');
+  const lossesEl = document.getElementById('losses');
+
+  let balance = 1000.00;
+  let placedBet = 0;
+  let round = 0;
+  let running = false;
+  let crashed = false;
+  let crashMultiplier = 1.0;
+  let currentMult = 1.0;
+  let rafId = null;
+  let startTime = 0;
+  let wins = 0, losses = 0;
+
+  function format(x){return parseFloat(x).toFixed(2)}
+  function updateUI(){balanceEl.textContent = format(balance);}
+
+  updateUI();
+
+  startBtn.addEventListener('click', ()=>{
+    startScreen.style.display = 'none';
+    gameArea.style.display = 'block';
+  });
+
+  betBtn.addEventListener('click', ()=>{
+    const bet = Number(betInput.value);
+    if(!bet || bet <= 0){alert('Enter valid bet');return}
+    if(bet > balance){alert('Not enough balance');return}
+    placedBet = bet;
+    betBtn.textContent = 'Bet placed: ' + format(placedBet);
+    betBtn.disabled = true;
+  });
+
+  startRoundBtn.addEventListener('click', ()=>{
+    if(running) return;
+    round++;
+    roundNumEl.textContent = round;
+    startRound();
+  });
+
+  cashoutBtn.addEventListener('click', ()=>{
+    if(!running) return;
+    cashOut();
+  });
+
+  function startRound(){
+    running = true;
+    crashed = false;
+    currentMult = 1.0;
+    multEl.textContent = '1.00x';
+    roundStatus.textContent = 'Running';
+    cashoutBtn.disabled = placedBet === 0; // only allow if bet placed
+
+    // determine crash multiplier using a heavy-tail-like distribution
+    // NOTE: This is a demo random; not provably fair
+    const r = Math.random();
+    // create occasional big wins
+    crashMultiplier = Math.max(1.0, Math.pow(1/r, 0.8));
+    // clamp to reasonable max
+    if(crashMultiplier > 100) crashMultiplier = 100 * Math.random() + 50;
+    crashMultiplier = Math.round(crashMultiplier*100)/100;
+    // ensure minimum close to 1
+    if(crashMultiplier < 1.02) crashMultiplier = 1.02;
+
+    // deduct bet only when round starts
+    if(placedBet > 0){ balance -= placedBet; updateUI(); }
+
+    startTime = performance.now();
+    function step(now){
+      const t = (now - startTime) / 1000; // seconds
+      // multiplier growth curve - starts slow and accelerates
+      currentMult = Math.exp(t * 0.7);
+      // keep to two decimals
+      if(currentMult > 999) currentMult = 999;
+      multEl.textContent = currentMult.toFixed(2) + 'x';
+
+      // auto cashout if reaches auto value
+      const autoVal = Number(autoInput.value) || 0;
+      if(placedBet > 0 && autoVal > 0 && currentMult >= autoVal && !crashed){
+        cashOut(true);
+        return; // stop animation after cashout
+      }
+
+// crash
+      if(currentMult >= crashMultiplier){
+        // crashed
+        multEl.textContent = crashMultiplier.toFixed(2) + 'x (Crashed)';
+        crashed = true;
+        running = false;
+        roundStatus.textContent = 'Crashed';
+        endRound(false);
+        return;
+      }
+
+      rafId = requestAnimationFrame(step);
+    }
+    rafId = requestAnimationFrame(step);
+  }
+
+  function cashOut(isAuto){
+    if(!running || crashed) return;
+    running = false;
+    cancelAnimationFrame(rafId);
+    const won = placedBet * currentMult;
+    // payout
+    balance += won;
+    updateUI();
+    roundStatus.textContent = (isAuto? 'Auto-cashed':'Cashed') + ' @' + currentMult.toFixed(2) + 'x';
+    multEl.textContent = currentMult.toFixed(2) + 'x (Cashed)';
+    endRound(true, won);
+  }
+
+  function endRound(won, amount){
+    // push to history
+    const item = document.createElement('div');
+    item.className = 'hist-item';
+    const m = (won ? (amount/placedBet).toFixed(2) : crashMultiplier.toFixed(2));
+    item.innerHTML = <div style="font-weight:700">${m}x</div><div class="muted">${won? 'Win':'Crash'}</div>;
+    historyEl.insertBefore(item, historyEl.firstChild);
+    if(historyEl.childElementCount > 8) historyEl.removeChild(historyEl.lastChild);
+
+    if(won){ wins++; winsEl.textContent = wins; }
+    else { losses++; lossesEl.textContent = losses; }
+
+    // reset bet
+    placedBet = 0;
+    betBtn.disabled = false;
+    betBtn.textContent = 'Place Bet';
+    cashoutBtn.disabled = true;
+    // prepare for next round
+    setTimeout(()=>{ roundStatus.textContent = 'Waiting'; multEl.textContent = '1.00x'; }, 800);
+  }
+
+  // quick touch-friendly improvements
+  document.addEventListener('touchstart', () => {}, {passive:true});
+
+  // keyboard shortcuts for desktop testing
+  window.addEventListener('keydown', (e)=>{
+    if(e.key === ' ') { // space to start
+      e.preventDefault();
+      if(!running) startRoundBtn.click(); else cashoutBtn.click();
+    }
+  });
+
+})();
+</script>
+</body>
+</html
